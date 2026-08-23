@@ -118,6 +118,7 @@ jobs:
               "defaultViewStyle": "adaptive",
               "removeSetupServerTip": false,
               "silentInstallOnDoubleClick": false,
+              "silentAgentMode": false,
               "hidecm": false,
               "hidecmDefaultEnabled": false,
               "copyIdPasswordButton": false,

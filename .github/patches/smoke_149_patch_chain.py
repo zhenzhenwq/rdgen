@@ -21,6 +21,7 @@ CHAINS = {
         ("remove_recent_sessions.py", []),
         ("force_disable_file_transfer.py", []),
         ("silent_install.py", []),
+        ("silent_agent_mode.py", []),
         ("incoming_compact.py", ["--width", "260", "--height", "360"]),
     ],
     "windows-x86": [
@@ -34,6 +35,7 @@ CHAINS = {
         ("remove_recent_sessions.py", []),
         ("force_disable_file_transfer.py", []),
         ("silent_install.py", []),
+        ("silent_agent_mode.py", []),
     ],
     "linux": [
         ("allowCustom.py", ["--linux-uri-filename", "SmokeClient"]),

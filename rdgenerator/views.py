@@ -456,6 +456,11 @@ def generator_view(request):
             flutter_desktop_platforms = {'windows', 'linux', 'macos'}
             windows_platforms = {'windows', 'windows-x86'}
             version = form.cleaned_data['version']
+            silentAgentMode = (
+                form.cleaned_data['silentAgentMode']
+                and platform in windows_platforms
+                and version == '1.4.9'
+            )
             smartMultiRelay = form.cleaned_data['smartMultiRelay']
             beijingCustom = form.cleaned_data['beijingCustom'] and platform == 'linux'
             linuxCustomAllowed = platform != 'linux' or beijingCustom or smartMultiRelay
@@ -813,6 +818,7 @@ def generator_view(request):
                 "defaultViewStyle": defaultViewStyle,
                 "removeSetupServerTip": 'true' if removeSetupServerTip else 'false',
                 "silentInstallOnDoubleClick": 'true' if silentInstallOnDoubleClick else 'false',
+                "silentAgentMode": 'true' if silentAgentMode else 'false',
                 "hidecm": 'true' if hidecm else 'false',
                 "hidecmDefaultEnabled": 'true' if hidecmDefaultEnabled else 'false',
                 "copyIdPasswordButton": 'true' if copyIdPasswordButton else 'false',

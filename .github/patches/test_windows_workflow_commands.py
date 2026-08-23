@@ -65,6 +65,20 @@ class WindowsWorkflowCommandTests(unittest.TestCase):
                     workflow.index("      - name: Build msi"),
                 )
 
+    def test_silent_agent_patch_runs_for_every_windows_builder(self):
+        for workflow_name in WINDOWS_UTF8_WORKFLOWS:
+            with self.subTest(workflow=workflow_name):
+                workflow = (WORKFLOW_DIR / workflow_name).read_text(encoding="utf-8")
+                step = named_step(workflow, "silent agent mode")
+
+                self.assertIn("if: env.silentAgentMode == 'true'", step)
+                self.assertIn(".github/patches/silent_agent_mode.py", step)
+                self.assertIn("python silent_agent_mode.py", step)
+                self.assertLess(
+                    workflow.index("      - name: silent agent mode"),
+                    workflow.index("      - name: Build rustdesk"),
+                )
+
     def test_update_notification_patch_uses_windows_available_downloader(self):
         for workflow_name in WINDOWS_WORKFLOWS:
             with self.subTest(workflow=workflow_name):

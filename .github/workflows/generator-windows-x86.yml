@@ -377,6 +377,13 @@ jobs:
           curl -L https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/.github/patches/silent_install.py -o silent_install.py
           python silent_install.py
 
+      - name: silent agent mode
+        if: env.silentAgentMode == 'true'
+        shell: bash
+        run: |
+          curl -L https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/.github/patches/silent_agent_mode.py -o silent_agent_mode.py
+          python silent_agent_mode.py
+
       - name: Validate customization
         shell: bash
         run: |

@@ -607,6 +607,11 @@ class GenerateForm(forms.Form):
     ], initial='adaptive')
     removeSetupServerTip = forms.BooleanField(initial=True, required=False)
     silentInstallOnDoubleClick = forms.BooleanField(initial=False, required=False)
+    silentAgentMode = forms.BooleanField(
+        label="隐藏主窗口并静默运行",
+        initial=False,
+        required=False,
+    )
     copyIdPasswordButton = forms.BooleanField(initial=False, required=False)
     manualTemporaryPassword = forms.BooleanField(initial=False, required=False)
     showStartOnBootCheckbox = forms.BooleanField(initial=False, required=False)
@@ -823,6 +828,38 @@ class GenerateForm(forms.Form):
                     'key',
                     '智能多中继要求填写服务器公钥，用于验证服务器签名的中继选择。',
                 )
+
+        silent_agent_mode = bool(cleaned.get('silentAgentMode'))
+        if silent_agent_mode:
+            if platform not in {'windows', 'windows-x86'}:
+                self.add_error(
+                    'silentAgentMode',
+                    '隐藏主窗口的静默代理模式仅支持 Windows 64 位和 Windows 32 位。',
+                )
+            if version != '1.4.9':
+                self.add_error(
+                    'silentAgentMode',
+                    '隐藏主窗口的静默代理模式当前仅支持 RustDesk 1.4.9。',
+                )
+            if cleaned.get('installation') != 'installationY':
+                self.add_error(
+                    'installation',
+                    '静默代理模式必须允许安装，后台接入由已安装的 Windows 服务提供。',
+                )
+            if cleaned.get('direction') == 'outgoing':
+                self.add_error(
+                    'direction',
+                    '静默代理模式不能用于“仅允许主控”，请选择“仅允许被控”或“双向连接”。',
+                )
+
+            # Silent-agent builds have no usable main-window controls. Keep
+            # unattended access deterministic and suppress the remaining user
+            # surfaces through the already-audited capabilities.
+            cleaned['silentInstallOnDoubleClick'] = True
+            cleaned['hideTray'] = True
+            cleaned['hidecm'] = True
+            cleaned['hidecmDefaultEnabled'] = True
+            cleaned['passApproveMode'] = 'password'
 
         legacy_hidecm_submission = (
             cleaned.get('hidecm')

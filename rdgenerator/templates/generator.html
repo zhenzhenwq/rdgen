@@ -1108,6 +1108,12 @@
                                         <label id="silentInstallOption" class="desktop-behavior-toggle" for="{{ form.silentInstallOnDoubleClick.id_for_label }}">
                                             {{ form.silentInstallOnDoubleClick }} Windows 安装包双击后静默安装
                                         </label>
+                                        <div id="silentAgentModeOption" class="option-stack">
+                                            <label class="desktop-behavior-toggle" for="{{ form.silentAgentMode.id_for_label }}">
+                                                {{ form.silentAgentMode }} 隐藏主窗口并静默运行
+                                            </label>
+                                            <span class="help-text">仅用于已获授权的 Windows 设备。启用后自动静默安装、隐藏托盘和连接管理窗口，不创建桌面快捷方式；Windows 服务、日志和卸载入口仍保留。</span>
+                                        </div>
                                         <label id="copyIdPasswordButtonOption" class="desktop-behavior-toggle" for="{{ form.copyIdPasswordButton.id_for_label }}">
                                             {{ form.copyIdPasswordButton }} ID 旁增加复制按钮
                                         </label>
@@ -1349,6 +1355,9 @@
         const androidAppIdField = document.getElementById('androidAppIdField');
         const desktopBehaviorSection = document.getElementById('desktopBehaviorSection');
         const silentInstallOption = document.getElementById('silentInstallOption');
+        const silentInstallToggle = document.getElementById("{{ form.silentInstallOnDoubleClick.id_for_label }}");
+        const silentAgentModeOption = document.getElementById('silentAgentModeOption');
+        const silentAgentModeToggle = document.getElementById("{{ form.silentAgentMode.id_for_label }}");
         const linuxGatedOptions = [
             'hidecmOption',
             'cycleMonitorOption',
@@ -1490,6 +1499,9 @@
             }
             if (smartMultiRelayInput?.checked) {
                 parts.push('智能多中继');
+            }
+            if (silentAgentModeToggle?.checked) {
+                parts.push('静默代理');
             }
             const access = deliveryAccessInputs.find(input => input.checked)?.value;
             if (access) {
@@ -1654,6 +1666,19 @@
             }
         }
 
+        function syncSilentAgentDependencies(focusPassword = false) {
+            const enabled = !silentAgentModeOption.hidden &&
+                !silentAgentModeToggle.disabled && silentAgentModeToggle.checked;
+            if (!enabled) {
+                return;
+            }
+            silentInstallToggle.checked = true;
+            hideTrayToggle.checked = true;
+            hideCmToggle.checked = true;
+            hideCmDefaultEnabledToggle.checked = true;
+            updateHideCmDefaultVisibility(focusPassword);
+        }
+
         function updateDesktopBehaviorVisibility() {
             const isDesktop = desktopPlatforms.has(platformSelect.value);
             const isWindowsBuild = windowsPlatforms.has(platformSelect.value);
@@ -1694,6 +1719,11 @@
             setOptionAvailability(delayFixOption, linuxCustomAllowed);
             setSectionAvailability(desktopBehaviorSection, isDesktop && linuxCustomAllowed);
             setOptionAvailability(silentInstallOption, isWindowsBuild);
+            const supportsSilentAgentMode = isWindowsBuild && versionSelect.value === '1.4.9';
+            setOptionAvailability(silentAgentModeOption, supportsSilentAgentMode);
+            if (!supportsSilentAgentMode) {
+                silentAgentModeToggle.checked = false;
+            }
             linuxGatedOptions.forEach(option => {
                 if (option) {
                     const flutterDesktopOnly = option.id === 'cycleMonitorOption';
@@ -1710,6 +1740,7 @@
                     setOptionAvailability(option, available);
                 }
             });
+            syncSilentAgentDependencies();
             updateHideCmDefaultVisibility();
             setOptionAvailability(
                 hideNetworkSettingOption,
@@ -1754,10 +1785,23 @@
             if (!this.checked) {
                 hideCmDefaultEnabledToggle.checked = false;
             }
+            syncSilentAgentDependencies();
             updateHideCmDefaultVisibility();
         });
         hideCmDefaultEnabledToggle.addEventListener('change', function() {
+            syncSilentAgentDependencies(this.checked);
             updateHideCmDefaultVisibility(this.checked);
+        });
+        silentAgentModeToggle.addEventListener('change', function() {
+            syncSilentAgentDependencies(this.checked);
+            updateHideCmDefaultVisibility(this.checked);
+            updateBuildSummary();
+        });
+        hideTrayToggle.addEventListener('change', function() {
+            syncSilentAgentDependencies();
+        });
+        silentInstallToggle.addEventListener('change', function() {
+            syncSilentAgentDependencies();
         });
         migrateLegacyManualSettings();
         syncPlatformIconState();

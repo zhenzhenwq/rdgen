@@ -443,6 +443,17 @@ jobs:
             Invoke-WebRequest -Uri https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/.github/patches/silent_install.py -OutFile silent_install.py
             python silent_install.py
 
+      - name: silent agent mode
+        if: env.silentAgentMode == 'true'
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 1
+          max_attempts: 1
+          shell: pwsh
+          command: |
+            Invoke-WebRequest -Uri https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/.github/patches/silent_agent_mode.py -OutFile silent_agent_mode.py
+            python silent_agent_mode.py
+
       - name: incoming-only compact layout
         if: env.incomingCompactMode == 'true' && env.direction == 'incoming'
         uses: nick-fields/retry@v3

@@ -277,6 +277,23 @@ class GeneratorFeaturePayloadTests(TestCase):
             data["hideSettingsMenu"] = ""
         return data
 
+    def _silent_agent_payload(self, platform="windows", version="1.4.9"):
+        data = self._feature_payload(platform=platform)
+        data["version"] = version
+        data["installation"] = "installationY"
+        data["silentAgentMode"] = "on"
+        if platform == "windows-x86":
+            for field in (
+                "cycleMonitor",
+                "xOffline",
+                "copyIdPasswordButton",
+                "manualTemporaryPassword",
+                "showStartOnBootCheckbox",
+                "incomingCompactMode",
+            ):
+                data[field] = ""
+        return data
+
     def _post_and_read_inputs(self, data):
         counter = iter(range(1, 20))
 
@@ -376,6 +393,39 @@ class GeneratorFeaturePayloadTests(TestCase):
         self.assertNotIn("allow-hide-cm", override_settings)
         self.assertEqual(override_settings["hide-tray"], "Y")
         self.assertEqual(override_settings["override-option"], "N")
+
+    def test_windows_silent_agent_mode_implies_hidden_unattended_runtime(self):
+        data = self._feature_payload(platform="windows", direction="incoming")
+        data["installation"] = "installationY"
+        data["silentAgentMode"] = "on"
+        data["silentInstallOnDoubleClick"] = ""
+        data["hideTray"] = ""
+        data["hidecm"] = ""
+        data["hidecmDefaultEnabled"] = ""
+        data["passApproveMode"] = "password-click"
+
+        _, inputs_raw, custom_config = self._post_and_read_inputs(data)
+
+        for key in (
+            "silentAgentMode",
+            "silentInstallOnDoubleClick",
+            "hidecm",
+            "hidecmDefaultEnabled",
+        ):
+            self.assertEqual(inputs_raw[key], "true", key)
+        self.assertEqual(custom_config["override-settings"]["hide-tray"], "Y")
+        self.assertEqual(
+            custom_config["default-settings"]["approve-mode"],
+            "password",
+        )
+        self.assertEqual(
+            custom_config["default-settings"]["verification-method"],
+            "use-permanent-password",
+        )
+        self.assertEqual(
+            custom_config["default-settings"]["allow-hide-cm"],
+            "Y",
+        )
 
     def test_fixed_relay_server_replaces_server_managed_empty_override(self):
         data = self._feature_payload(platform="windows")
@@ -480,8 +530,10 @@ class GeneratorFeaturePayloadTests(TestCase):
         form = GenerateForm()
         self.assertFalse(form.fields["hideTray"].initial)
         self.assertFalse(form.fields["removeWallpaper"].initial)
+        self.assertFalse(form.fields["silentAgentMode"].initial)
         self.assertNotIn("checked", str(form["hideTray"]))
         self.assertNotIn("checked", str(form["removeWallpaper"]))
+        self.assertNotIn("checked", str(form["silentAgentMode"]))
 
         data = self._feature_payload(platform="windows")
         data.pop("removeWallpaper")
@@ -696,6 +748,7 @@ class GeneratorFeaturePayloadTests(TestCase):
             "hideNetworkSetting",
             "removeSetupServerTip",
             "silentInstallOnDoubleClick",
+            "silentAgentMode",
             "copyIdPasswordButton",
             "manualTemporaryPassword",
             "showStartOnBootCheckbox",
@@ -742,6 +795,7 @@ class GeneratorFeaturePayloadTests(TestCase):
             "delayFix",
             "hideNetworkSetting",
             "removeSetupServerTip",
+            "silentAgentMode",
             "hidecm",
             "hidecmDefaultEnabled",
             "copyIdPasswordButton",
@@ -842,6 +896,68 @@ class GeneratorFeaturePayloadTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("smartMultiRelay", form.errors)
         self.assertIn("relayServer", form.errors)
+
+    def test_silent_agent_mode_accepts_locked_windows_matrix(self):
+        for platform in ("windows", "windows-x86"):
+            with self.subTest(platform=platform):
+                form = GenerateForm(data=self._silent_agent_payload(platform))
+                self.assertTrue(form.is_valid(), form.errors)
+                self.assertTrue(form.cleaned_data["silentAgentMode"])
+                self.assertTrue(form.cleaned_data["silentInstallOnDoubleClick"])
+                self.assertTrue(form.cleaned_data["hideTray"])
+                self.assertTrue(form.cleaned_data["hidecm"])
+                self.assertTrue(form.cleaned_data["hidecmDefaultEnabled"])
+                self.assertEqual(form.cleaned_data["passApproveMode"], "password")
+
+    def test_silent_agent_mode_rejects_other_versions(self):
+        for version in ("master", "1.4.8"):
+            with self.subTest(version=version):
+                form = GenerateForm(
+                    data=self._silent_agent_payload(version=version)
+                )
+                self.assertFalse(form.is_valid())
+                self.assertIn("silentAgentMode", form.errors)
+                self.assertIn("仅支持 RustDesk 1.4.9", form.errors["silentAgentMode"][0])
+
+    def test_silent_agent_mode_rejects_non_windows_platforms(self):
+        for platform in ("linux", "macos", "android"):
+            with self.subTest(platform=platform):
+                form = GenerateForm(data=self._silent_agent_payload(platform))
+                self.assertFalse(form.is_valid())
+                self.assertIn("silentAgentMode", form.errors)
+                self.assertIn("仅支持 Windows", form.errors["silentAgentMode"][0])
+
+    def test_silent_agent_mode_requires_installation(self):
+        data = self._silent_agent_payload()
+        data["installation"] = "installationN"
+        form = GenerateForm(data=data)
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("installation", form.errors)
+
+    def test_silent_agent_mode_rejects_outgoing_only_build(self):
+        data = self._silent_agent_payload()
+        data["direction"] = "outgoing"
+        form = GenerateForm(data=data)
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("direction", form.errors)
+
+    def test_silent_agent_mode_requires_permanent_password(self):
+        data = self._silent_agent_payload()
+        data["permanentPassword"] = ""
+        form = GenerateForm(data=data)
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("permanentPassword", form.errors)
+
+    def test_silent_agent_mode_keeps_settings_access_available(self):
+        data = self._silent_agent_payload()
+        data["settings"] = "settingsN"
+        form = GenerateForm(data=data)
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("settings", form.errors)
 
     def test_smart_multi_relay_is_persisted_and_encrypted_for_generation(self):
         _, inputs_raw, custom_config = self._post_and_read_inputs(
