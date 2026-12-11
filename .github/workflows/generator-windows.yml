@@ -296,6 +296,23 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
+      - name: Install unzip for Flutter setup
+        shell: pwsh
+        run: |
+          choco install unzip --version=6.0.0.20250209 --yes --no-progress
+          $chocoBin = Split-Path -Parent (Get-Command choco.exe -ErrorAction Stop).Source
+          $unzipPath = Join-Path $chocoBin 'unzip.exe'
+          if (-not (Test-Path -LiteralPath $unzipPath)) {
+            throw "Chocolatey installed unzip, but $unzipPath was not found."
+          }
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $chocoBin
+
+      - name: Verify unzip for Flutter setup
+        shell: bash
+        run: |
+          command -v unzip
+          unzip -v | head -n 2
+
       - name: Install flutter
         uses: subosito/flutter-action@v2.12.0 #https://github.com/subosito/flutter-action/issues/277
         with:
